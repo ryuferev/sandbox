@@ -32,6 +32,9 @@ public final class Sandbox implements AutoCloseable {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.setExecutor(requests);
         server.createContext("/health", Json.get("/health", () -> Map.of("status", "ok")));
+        server.createContext("/metrics", Json.get("/metrics", () -> Map.of(
+                "environments", store.statusCounts(),
+                "activeAllocations", provider.activeCount())));
         server.createContext(EnvironmentApi.PATH, new EnvironmentApi(service));
         cleanup.scheduleWithFixedDelay(service::expireDue, 10, 10, TimeUnit.SECONDS);
     }

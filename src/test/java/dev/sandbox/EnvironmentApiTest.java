@@ -100,6 +100,17 @@ class EnvironmentApiTest {
     }
 
     @Test
+    void metricsExposeLifecycleAndProviderCounts() throws Exception {
+        var initial = json.readTree(send("GET", "/metrics", "").body());
+        assertEquals(0, initial.get("activeAllocations").asInt());
+        var created = send("POST", "/environments", "{\"name\":\"preview\"}");
+        send("DELETE", created.headers().firstValue("Location").orElseThrow(), "");
+        var current = json.readTree(send("GET", "/metrics", "").body());
+        assertEquals(1, current.get("environments").get("DELETED").asInt());
+        assertEquals(0, current.get("environments").get("READY").asInt());
+    }
+
+    @Test
     void unknownResourcesAndInvalidRequests() throws Exception {
         assertEquals(404, send("GET", "/environments/" + UUID.randomUUID(), "").statusCode());
         assertEquals(400, send("POST", "/environments", "{}").statusCode());

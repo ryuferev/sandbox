@@ -37,11 +37,17 @@ status path. The provider may still decline an accepted request.
 | GET /environments/{id} | 200 with the current record. Use the UUID from the Location header. |
 | DELETE /environments/{id} | 204 with an empty body. Repeating deletion is safe. |
 | GET /health | 200 while the HTTP process is serving requests. |
+| GET /metrics | 200 with `environments` counts by status and `activeAllocations` at the provider. |
 
 PROVISIONING can become READY or FAILED. FAILED includes a provider reason
 in `failure`. Names beginning with `system-` demonstrate rejection. DELETE
 leaves a DELETED record. The lease sweep leaves an EXPIRED record, even if
 the client subsequently calls DELETE.
+
+Environment and provider counts are sampled separately. During provisioning or
+cleanup they can briefly disagree. After work settles, each READY environment
+should own exactly one active allocation. Use the environment ID from the
+response to find provider failures in the server log.
 
 ## Errors
 
