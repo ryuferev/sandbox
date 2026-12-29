@@ -14,11 +14,14 @@ import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public final class Sandbox implements AutoCloseable {
     private final HttpServer server;
     private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
     private final ExecutorService workers = Executors.newFixedThreadPool(4);
+    private final ScheduledExecutorService cleanup = Executors.newSingleThreadScheduledExecutor();
 
     Sandbox(int port) throws IOException {
         var store = new EnvironmentStore();
@@ -34,6 +37,7 @@ public final class Sandbox implements AutoCloseable {
             }
         });
         server.createContext(EnvironmentApi.PATH, new EnvironmentApi(service));
+        cleanup.scheduleWithFixedDelay(service::expireDue, 10, 10, TimeUnit.SECONDS);
     }
 
     void start() {
@@ -48,6 +52,7 @@ public final class Sandbox implements AutoCloseable {
     public void close() {
         server.stop(0);
         requests.close();
+        cleanup.close();
         workers.close();
     }
 

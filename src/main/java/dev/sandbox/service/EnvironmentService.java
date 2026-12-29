@@ -6,6 +6,7 @@ import dev.sandbox.repository.EnvironmentStore;
 import dev.sandbox.worker.ProvisioningWorker;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 
@@ -25,11 +26,15 @@ public final class EnvironmentService {
         this.executor = executor;
     }
 
-    public Environment create(String name) {
+    public Environment create(String name, int ttlMinutes) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("A name is required");
         }
-        var environment = Environment.requested(name, clock.instant());
+        if (ttlMinutes < 1 || ttlMinutes > 1440) {
+            throw new IllegalArgumentException("Expected a lease between 1 and 1440 minutes");
+        }
+        var now = clock.instant();
+        var environment = Environment.requested(name, now, now.plus(Duration.ofMinutes(ttlMinutes)));
         store.insert(environment);
         executor.execute(() -> worker.provision(environment.id()));
         return environment;
@@ -41,5 +46,9 @@ public final class EnvironmentService {
 
     public void delete(UUID id) {
         store.delete(id).ifPresent(provider::release);
+    }
+
+    public void expireDue() {
+        store.expireDue(clock.instant()).forEach(provider::release);
     }
 }

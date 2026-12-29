@@ -41,3 +41,12 @@ one store operation. The service then releases that token. A provider call
 already underway may finish later. Its worker owns the unpublished allocation
 until the store accepts it or the worker releases it. Once deleted, an environment
 must never become READY again or start new provisioning work.
+
+## Leases
+
+Leases start at acceptance and default to one hour. Every ten seconds the
+cleanup thread expires pending and ready environments at or past their deadline.
+The sweep marks them EXPIRED and collects the attached tokens under the same
+lock. Release happens after the sweep. As with deletion, an in-flight call
+can finish but its result cannot reactivate the environment.
+Status records remain available for the life of this process.
