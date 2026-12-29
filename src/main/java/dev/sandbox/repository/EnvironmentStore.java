@@ -4,6 +4,7 @@ import dev.sandbox.model.Environment;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,17 @@ public final class EnvironmentStore {
             throw new NoSuchElementException("Unknown environment");
         }
         return environment;
+    }
+
+    public synchronized Map<Environment.Status, Integer> statusCounts() {
+        var counts = new EnumMap<Environment.Status, Integer>(Environment.Status.class);
+        for (var status : Environment.Status.values()) {
+            counts.put(status, 0);
+        }
+        for (var environment : environments.values()) {
+            counts.merge(environment.status(), 1, Integer::sum);
+        }
+        return counts;
     }
 
     public synchronized boolean markReady(UUID id, UUID token) {

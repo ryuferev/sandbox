@@ -28,3 +28,22 @@ curl -i -H 'Content-Type: application/json' -d '{"name":"preview"}' http://127.0
 The server accepts the request with HTTP 202. Use the path in the `Location`
 header to fetch the current status with GET. Each POST requests a new environment.
 Restarting the process clears all data.
+
+## Find your way around
+
+Read the [API examples](docs/api.md) and [lifecycle diagram](docs/architecture.md).
+The [ownership decision](docs/decisions/001-allocation-ownership.md) explains
+how the service coordinates a provider call with a concurrent release.
+
+| Area | Entry point |
+| --- | --- |
+| Server and executors | [Sandbox](src/main/java/dev/sandbox/Sandbox.java) |
+| Request handling | [EnvironmentApi](src/main/java/dev/sandbox/api/EnvironmentApi.java) |
+| Leases and deletion | [EnvironmentService](src/main/java/dev/sandbox/service/EnvironmentService.java) |
+| Atomic transitions | [EnvironmentStore](src/main/java/dev/sandbox/repository/EnvironmentStore.java) |
+| Allocation lifecycle | [ProvisioningWorker](src/main/java/dev/sandbox/worker/ProvisioningWorker.java) |
+| Provider guarantees | [Provider](src/main/java/dev/sandbox/provider/Provider.java) |
+
+The simulator and the API share a process. This keeps local development simple.
+There is no durable storage, authentication or multi-process coordination.
+See [Contributing](CONTRIBUTING.md) for development and test conventions.
