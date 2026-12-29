@@ -7,6 +7,8 @@ bounds the lifetime of forgotten environments.
 The service targets a single machine. A local infrastructure simulator makes the
 full lifecycle reproducible without a cloud account.
 
+For development or code review with an AI assistant, see the [AI guide](AI_GUIDE.md).
+
 ## Run locally
 
 Use JDK 21. The wrapper downloads Maven on first use.
