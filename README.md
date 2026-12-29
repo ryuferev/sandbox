@@ -6,3 +6,15 @@ bounds the lifetime of forgotten environments.
 
 The service targets a single machine. A local infrastructure simulator makes the
 full lifecycle reproducible without a cloud account.
+
+## Run locally
+
+Use JDK 21. The wrapper downloads Maven on first use.
+
+```sh
+./mvnw verify
+java -jar target/sandbox.jar
+```
+
+Check the process with `curl http://127.0.0.1:8080/health`. Pass a port as the first
+argument to the jar to change the default. The server listens on loopback.
