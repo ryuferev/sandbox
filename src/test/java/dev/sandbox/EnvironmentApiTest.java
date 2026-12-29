@@ -55,6 +55,16 @@ class EnvironmentApiTest {
     }
 
     @Test
+    void deletionIsIdempotentAndLeavesAStatusRecord() throws Exception {
+        var created = send("POST", "/environments", "{\"name\":\"preview\"}");
+        var path = created.headers().firstValue("Location").orElseThrow();
+        assertEquals(204, send("DELETE", path, "").statusCode());
+        assertEquals(204, send("DELETE", path, "").statusCode());
+        var current = json.readTree(send("GET", path, "").body());
+        assertEquals("DELETED", current.get("status").asText());
+    }
+
+    @Test
     void unknownResourcesAndInvalidRequests() throws Exception {
         assertEquals(404, send("GET", "/environments/" + UUID.randomUUID(), "").statusCode());
         assertEquals(400, send("POST", "/environments", "{}").statusCode());

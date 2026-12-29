@@ -33,3 +33,11 @@ name. The simulator holds up to 100 active reservations.
 The local simulator responds synchronously. Tests can substitute a provider to
 model response loss. A release is synchronous and idempotent, even when the
 reservation never existed. The worker releases an allocation it cannot publish.
+
+## Deletion
+
+DELETE marks the environment DELETED and detaches any published allocation in
+one store operation. The service then releases that token. A provider call
+already underway may finish later. Its worker owns the unpublished allocation
+until the store accepts it or the worker releases it. Once deleted, an environment
+must never become READY again or start new provisioning work.

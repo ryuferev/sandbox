@@ -54,8 +54,11 @@ public final class EnvironmentApi implements HttpHandler {
             UUID id = UUID.fromString(path.substring(PATH.length() + 1));
             if (method.equals("GET")) {
                 Json.send(exchange, 200, service.get(id));
+            } else if (method.equals("DELETE")) {
+                service.delete(id);
+                exchange.sendResponseHeaders(204, -1);
             } else {
-                methodNotAllowed(exchange, "GET");
+                methodNotAllowed(exchange, "GET, DELETE");
             }
         } else {
             Json.send(exchange, 404, Map.of("error", "Unknown route"));
