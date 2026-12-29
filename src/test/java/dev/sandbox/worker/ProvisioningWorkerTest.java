@@ -18,7 +18,7 @@ class ProvisioningWorkerTest {
 
     @Test
     void recordsSuccessAndSkipsCompletedWork() {
-        var environment = Environment.requested("preview", Instant.EPOCH);
+        var environment = Environment.requested("preview", Instant.EPOCH, Instant.EPOCH.plusSeconds(60));
         store.insert(environment);
         worker.provision(environment.id());
         worker.provision(environment.id());
@@ -28,7 +28,7 @@ class ProvisioningWorkerTest {
 
     @Test
     void recordsTheProviderReasonOnFailure() {
-        var environment = Environment.requested("system-reserved", Instant.EPOCH);
+        var environment = Environment.requested("system-reserved", Instant.EPOCH, Instant.EPOCH.plusSeconds(60));
         store.insert(environment);
         worker.provision(environment.id());
         var current = store.get(environment.id());

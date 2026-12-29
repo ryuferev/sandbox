@@ -2,7 +2,10 @@ package dev.sandbox.repository;
 
 import dev.sandbox.model.Environment;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -44,10 +47,24 @@ public final class EnvironmentStore {
     /** Transfer ownership of any published allocation to the caller for cleanup. */
     public synchronized Optional<UUID> delete(UUID id) {
         Environment current = get(id);
-        if (current.status() == Environment.Status.DELETED) {
+        if (current.status() == Environment.Status.DELETED || current.status() == Environment.Status.EXPIRED) {
             return Optional.empty();
         }
         environments.put(id, current.deleted());
         return Optional.ofNullable(current.allocationToken());
+    }
+
+    public synchronized List<UUID> expireDue(Instant now) {
+        var released = new ArrayList<UUID>();
+        environments.replaceAll((id, current) -> {
+            if (!current.dueAt(now)) {
+                return current;
+            }
+            if (current.allocationToken() != null) {
+                released.add(current.allocationToken());
+            }
+            return current.expired();
+        });
+        return released;
     }
 }

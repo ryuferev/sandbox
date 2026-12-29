@@ -18,7 +18,7 @@ public final class EnvironmentApi implements HttpHandler {
         this.service = service;
     }
 
-    private record CreateRequest(String name) {}
+    private record CreateRequest(String name, Integer ttlMinutes) {}
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
@@ -28,7 +28,7 @@ public final class EnvironmentApi implements HttpHandler {
             } catch (JsonProcessingException e) {
                 Json.send(exchange, 400, Map.of("error", "Invalid request body"));
             } catch (IllegalArgumentException e) {
-                Json.send(exchange, 400, Map.of("error", "Invalid name or environment ID"));
+                Json.send(exchange, 400, Map.of("error", "Invalid name, lease or environment ID"));
             } catch (NoSuchElementException e) {
                 Json.send(exchange, 404, Map.of("error", "Unknown environment"));
             }
@@ -47,7 +47,8 @@ public final class EnvironmentApi implements HttpHandler {
             if (request == null) {
                 throw new IllegalArgumentException("Missing request");
             }
-            var environment = service.create(request.name());
+            int ttl = request.ttlMinutes() == null ? 60 : request.ttlMinutes();
+            var environment = service.create(request.name(), ttl);
             exchange.getResponseHeaders().set("Location", PATH + "/" + environment.id());
             Json.send(exchange, 202, environment);
         } else if (path.startsWith(PATH + "/")) {
