@@ -3,33 +3,59 @@ package dev.sandbox;
 import com.sun.net.httpserver.HttpServer;
 import dev.sandbox.api.EnvironmentApi;
 import dev.sandbox.api.Json;
+import dev.sandbox.provider.SimulatedProvider;
 import dev.sandbox.repository.EnvironmentStore;
 import dev.sandbox.service.EnvironmentService;
+import dev.sandbox.worker.ProvisioningWorker;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.time.Clock;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class Sandbox {
-    public static void main(String[] args) throws IOException {
-        int port = args.length == 0 ? 8080 : Integer.parseInt(args[0]);
-        var server = server(port);
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        server.start();
-        System.out.println("Sandbox listening at http://127.0.0.1:" + server.getAddress().getPort());
-    }
+public final class Sandbox implements AutoCloseable {
+    private final HttpServer server;
+    private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService workers = Executors.newFixedThreadPool(4);
 
-    static HttpServer server(int port) throws IOException {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+    Sandbox(int port) throws IOException {
+        var store = new EnvironmentStore();
+        var provider = new SimulatedProvider(100);
+        var worker = new ProvisioningWorker(store, provider);
+        var service = new EnvironmentService(store, Clock.systemUTC(), worker, workers);
+
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        server.setExecutor(requests);
         server.createContext("/health", exchange -> {
             try (exchange) {
                 Json.send(exchange, 200, Map.of("status", "ok"));
             }
         });
-        var service = new EnvironmentService(new EnvironmentStore(), Clock.systemUTC());
         server.createContext(EnvironmentApi.PATH, new EnvironmentApi(service));
-        return server;
+    }
+
+    void start() {
+        server.start();
+    }
+
+    int port() {
+        return server.getAddress().getPort();
+    }
+
+    @Override
+    public void close() {
+        server.stop(0);
+        requests.close();
+        workers.close();
+    }
+
+    public static void main(String[] args) throws IOException {
+        int port = args.length == 0 ? 8080 : Integer.parseInt(args[0]);
+        var app = new Sandbox(port);
+        Runtime.getRuntime().addShutdownHook(new Thread(app::close));
+        app.start();
+        System.out.println("Sandbox listening at http://127.0.0.1:" + app.port());
     }
 }

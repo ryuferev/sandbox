@@ -23,4 +23,20 @@ public final class EnvironmentStore {
         }
         return environment;
     }
+
+    public synchronized boolean markReady(UUID id, UUID token) {
+        Environment current = get(id);
+        if (current.status() != Environment.Status.PROVISIONING) {
+            return false;
+        }
+        environments.put(id, current.ready(token));
+        return true;
+    }
+
+    public synchronized void markFailed(UUID id, String reason) {
+        Environment current = get(id);
+        if (current.status() == Environment.Status.PROVISIONING) {
+            environments.put(id, current.failed(reason));
+        }
+    }
 }
