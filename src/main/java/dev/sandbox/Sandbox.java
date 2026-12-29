@@ -1,10 +1,14 @@
 package dev.sandbox;
 
 import com.sun.net.httpserver.HttpServer;
+import dev.sandbox.api.EnvironmentApi;
 import dev.sandbox.api.Json;
+import dev.sandbox.repository.EnvironmentStore;
+import dev.sandbox.service.EnvironmentService;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.Executors;
 
@@ -24,6 +28,8 @@ public final class Sandbox {
                 Json.send(exchange, 200, Map.of("status", "ok"));
             }
         });
+        var service = new EnvironmentService(new EnvironmentStore(), Clock.systemUTC());
+        server.createContext(EnvironmentApi.PATH, new EnvironmentApi(service));
         return server;
     }
 }
