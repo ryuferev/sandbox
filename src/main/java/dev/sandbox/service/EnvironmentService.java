@@ -27,8 +27,8 @@ public final class EnvironmentService {
     }
 
     public Environment create(String name, int ttlMinutes) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("A name is required");
+        if (name == null || !name.matches("[a-z][a-z0-9-]{0,39}")) {
+            throw new IllegalArgumentException("Expected a short lowercase environment name");
         }
         if (ttlMinutes < 1 || ttlMinutes > 1440) {
             throw new IllegalArgumentException("Expected a lease between 1 and 1440 minutes");
