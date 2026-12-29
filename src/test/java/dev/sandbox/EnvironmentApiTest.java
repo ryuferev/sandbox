@@ -1,7 +1,6 @@
 package dev.sandbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,19 +17,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class EnvironmentApiTest {
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient client = HttpClient.newHttpClient();
-    private HttpServer server;
+    private Sandbox server;
     private URI root;
 
     @BeforeEach
     void start() throws IOException {
-        server = Sandbox.server(0);
+        server = new Sandbox(0);
         server.start();
-        root = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+        root = URI.create("http://127.0.0.1:" + server.port());
     }
 
     @AfterEach
     void stop() {
-        server.stop(0);
+        server.close();
         client.close();
     }
 
