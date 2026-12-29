@@ -20,13 +20,14 @@ import java.util.concurrent.TimeUnit;
 public final class Sandbox implements AutoCloseable {
     private final HttpServer server;
     private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
-    private final ExecutorService workers = Executors.newFixedThreadPool(4);
+    private final ScheduledExecutorService workers = Executors.newScheduledThreadPool(4);
     private final ScheduledExecutorService cleanup = Executors.newSingleThreadScheduledExecutor();
 
     Sandbox(int port) throws IOException {
         var store = new EnvironmentStore();
         var provider = new SimulatedProvider(100);
-        var worker = new ProvisioningWorker(store, provider);
+        var worker = new ProvisioningWorker(store, provider,
+                (task, delayMillis) -> workers.schedule(task, delayMillis, TimeUnit.MILLISECONDS));
         var service = new EnvironmentService(store, provider, Clock.systemUTC(), worker, workers);
 
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);

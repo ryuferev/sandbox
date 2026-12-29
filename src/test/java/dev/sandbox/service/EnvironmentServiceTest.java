@@ -21,8 +21,10 @@ class EnvironmentServiceTest {
     private final SimulatedProvider provider = new SimulatedProvider(1);
     private final Clock clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC);
     private final ArrayDeque<Runnable> tasks = new ArrayDeque<>();
+    private final ProvisioningWorker worker = new ProvisioningWorker(store, provider,
+            (task, delayMillis) -> tasks.add(task));
     private final EnvironmentService service = new EnvironmentService(store, provider, clock,
-            new ProvisioningWorker(store, provider), tasks::add);
+            worker, tasks::add);
 
     @Test
     void deletionReleasesOnlyThePublishedAllocation() {
@@ -54,7 +56,7 @@ class EnvironmentServiceTest {
         assertTrue(store.expireDue(Instant.EPOCH.plusSeconds(59)).isEmpty());
         assertEquals(1, provider.activeCount());
         var later = new EnvironmentService(store, provider, Clock.offset(clock, java.time.Duration.ofMinutes(1)),
-                new ProvisioningWorker(store, provider), tasks::add);
+                worker, tasks::add);
         later.expireDue();
         later.expireDue();
         tasks.remove().run();
