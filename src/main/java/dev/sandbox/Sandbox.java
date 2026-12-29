@@ -24,7 +24,7 @@ public final class Sandbox implements AutoCloseable {
         var store = new EnvironmentStore();
         var provider = new SimulatedProvider(100);
         var worker = new ProvisioningWorker(store, provider);
-        var service = new EnvironmentService(store, Clock.systemUTC(), worker, workers);
+        var service = new EnvironmentService(store, provider, Clock.systemUTC(), worker, workers);
 
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.setExecutor(requests);

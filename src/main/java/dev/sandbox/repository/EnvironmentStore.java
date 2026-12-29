@@ -5,6 +5,7 @@ import dev.sandbox.model.Environment;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class EnvironmentStore {
@@ -38,5 +39,15 @@ public final class EnvironmentStore {
         if (current.status() == Environment.Status.PROVISIONING) {
             environments.put(id, current.failed(reason));
         }
+    }
+
+    /** Transfer ownership of any published allocation to the caller for cleanup. */
+    public synchronized Optional<UUID> delete(UUID id) {
+        Environment current = get(id);
+        if (current.status() == Environment.Status.DELETED) {
+            return Optional.empty();
+        }
+        environments.put(id, current.deleted());
+        return Optional.ofNullable(current.allocationToken());
     }
 }
