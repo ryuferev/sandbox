@@ -18,7 +18,7 @@ public final class EnvironmentApi implements HttpHandler {
         this.service = service;
     }
 
-    private record CreateRequest(String name, Integer ttlMinutes) {}
+    private static final int MAX_REQUEST_BYTES = 4096;
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
@@ -40,34 +40,57 @@ public final class EnvironmentApi implements HttpHandler {
         String method = exchange.getRequestMethod();
         if (path.equals(PATH)) {
             if (!method.equals("POST")) {
-                methodNotAllowed(exchange, "POST");
+                Json.methodNotAllowed(exchange, "POST");
                 return;
             }
-            CreateRequest request = Json.MAPPER.readValue(exchange.getRequestBody(), CreateRequest.class);
-            if (request == null) {
-                throw new IllegalArgumentException("Missing request");
-            }
-            int ttl = request.ttlMinutes() == null ? 60 : request.ttlMinutes();
-            var environment = service.create(request.name(), ttl);
-            exchange.getResponseHeaders().set("Location", PATH + "/" + environment.id());
-            Json.send(exchange, 202, environment);
+            create(exchange);
         } else if (path.startsWith(PATH + "/")) {
-            UUID id = UUID.fromString(path.substring(PATH.length() + 1));
+            String rawId = path.substring(PATH.length() + 1);
+            UUID id = UUID.fromString(rawId);
+            if (!id.toString().equalsIgnoreCase(rawId)) {
+                throw new IllegalArgumentException("Invalid UUID");
+            }
             if (method.equals("GET")) {
                 Json.send(exchange, 200, service.get(id));
             } else if (method.equals("DELETE")) {
                 service.delete(id);
                 exchange.sendResponseHeaders(204, -1);
             } else {
-                methodNotAllowed(exchange, "GET, DELETE");
+                Json.methodNotAllowed(exchange, "GET, DELETE");
             }
         } else {
             Json.send(exchange, 404, Map.of("error", "Unknown route"));
         }
     }
 
-    private void methodNotAllowed(HttpExchange exchange, String allowed) throws IOException {
-        exchange.getResponseHeaders().set("Allow", allowed);
-        Json.send(exchange, 405, Map.of("error", "Method not allowed"));
+    private void create(HttpExchange exchange) throws IOException {
+        String type = exchange.getRequestHeaders().getFirst("Content-Type");
+        if (type == null || !type.split(";", 2)[0].trim().equalsIgnoreCase("application/json")) {
+            Json.send(exchange, 415, Map.of("error", "Expected application/json"));
+            return;
+        }
+        byte[] bytes = exchange.getRequestBody().readNBytes(MAX_REQUEST_BYTES + 1);
+        if (bytes.length > MAX_REQUEST_BYTES) {
+            Json.send(exchange, 413, Map.of("error", "Maximum body size is 4096 bytes"));
+            return;
+        }
+        var body = Json.MAPPER.readTree(bytes);
+        if (body == null || !body.isObject() || !body.path("name").isTextual()) {
+            Json.send(exchange, 400, Map.of("error", "Expected an object with a name"));
+            return;
+        }
+        var ttl = body.path("ttlMinutes");
+        if (!ttl.isMissingNode() && !ttl.isInt()) {
+            Json.send(exchange, 400, Map.of("error", "ttlMinutes must be an integer"));
+            return;
+        }
+        int fields = ttl.isMissingNode() ? 1 : 2;
+        if (body.size() != fields) {
+            Json.send(exchange, 400, Map.of("error", "Unknown request field"));
+            return;
+        }
+        var environment = service.create(body.get("name").textValue(), ttl.asInt(60));
+        exchange.getResponseHeaders().set("Location", PATH + "/" + environment.id());
+        Json.send(exchange, 202, environment);
     }
 }
